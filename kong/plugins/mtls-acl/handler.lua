@@ -1,4 +1,14 @@
-local BasePlugin = require("kong.plugins.base_plugin")
+-- DEPRECATED, changing to recent PDK
+-- local BasePlugin = require("kong.plugins.base_plugin")
+-- local MtlsAcl = BasePlugin:extend()
+-- MtlsAcl.VERSION = "1.0.0"
+-- MtlsAcl.PRIORITY = 950
+local kong = kong
+local MtlsAcl = {
+  VERSION  = "1.0.0",
+  PRIORITY = 1602,
+}
+
 local clear_header = kong.service.request.clear_header
 
 -- utils
@@ -24,11 +34,6 @@ local function get_header_value(header_name)
     end
     return nil
 end
-
-local MtlsAcl = BasePlugin:extend()
-
-MtlsAcl.VERSION = "1.0.0"
-MtlsAcl.PRIORITY = 950
 
 function MtlsAcl:new()
     MtlsAcl.super.new(self, "mtls-acl")
