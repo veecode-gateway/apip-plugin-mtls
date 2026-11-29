@@ -1,17 +1,9 @@
 
--- DEPRECATED, changing to recent PDK
--- local BasePlugin = require("kong.plugins.base_plugin")
--- local MtlsAuth = BasePlugin:extend()
--- MtlsAuth.VERSION = "1.0.0"
--- MtlsAuth.PRIORITY = 975
-
 local kong = kong
 local MtlsAuth = {
   VERSION  = "1.0.0",
   PRIORITY = 1601,
 }
-
-local set_header = kong.service.request.set_header
 
 -- utils
 local function is_empty(s)
@@ -47,50 +39,35 @@ local function parse_dn (dn)
 	return t
 end
 
--- function MtlsAuth:new()
---     MtlsAuth.super.new(self, "mtls-auth")
--- end
+-- Sets the header to the value, or removes it when the certificate has no
+-- value for it, so a client cannot supply its own.
+local function forward(header, value)
+    if is_empty(header) then
+        return
+    end
+    if is_empty(value) then
+        kong.service.request.clear_header(header)
+    else
+        kong.service.request.set_header(header, value)
+    end
+end
 
--- function MtlsAuth:access(config)
-function MtlsAuth.access(self, config)
-    -- MtlsAuth.super.access(self)
-
+function MtlsAuth:access(config)
     if ngx.var.ssl_client_verify ~= "SUCCESS" then
-        kong.response.exit(config.error_response_code, [[{"error":"invalid_request", "error_description": "mTLS client not provided or invalid"}]], {
+        return kong.response.exit(config.error_response_code, [[{"error":"invalid_request", "error_description": "mTLS client not provided or invalid"}]], {
             ["Content-Type"] = "application/json"
         })
     end
 
     local cert_dn = parse_dn(ngx.var.ssl_client_s_dn)
-    
-    if not is_empty(config.upstream_cert_header) then
-        set_header(config.upstream_cert_header, ngx.var.ssl_client_escaped_cert)
-    end
 
-    if not is_empty(config.upstream_cert_fingerprint_header) then
-        set_header(config.upstream_cert_fingerprint_header, ngx.var.ssl_client_fingerprint)
-    end
-
-    if not is_empty(config.upstream_cert_serial_header) then
-        set_header(config.upstream_cert_serial_header, ngx.var.ssl_client_serial)
-    end
-
-    if not is_empty(config.upstream_cert_i_dn_header) then
-        set_header(config.upstream_cert_i_dn_header, ngx.var.ssl_client_i_dn)
-    end
-
-    if not is_empty(config.upstream_cert_s_dn_header) then
-        set_header(config.upstream_cert_s_dn_header, ngx.var.ssl_client_s_dn)
-    end
-
-    if not is_empty(config.upstream_cert_cn_header) then
-        set_header(config.upstream_cert_cn_header, cert_dn["CN"])
-    end
-
-    if not is_empty(config.upstream_cert_org_header) then
-        set_header(config.upstream_cert_org_header, cert_dn["O"])
-    end
-
+    forward(config.upstream_cert_header, ngx.var.ssl_client_escaped_cert)
+    forward(config.upstream_cert_fingerprint_header, ngx.var.ssl_client_fingerprint)
+    forward(config.upstream_cert_serial_header, ngx.var.ssl_client_serial)
+    forward(config.upstream_cert_i_dn_header, ngx.var.ssl_client_i_dn)
+    forward(config.upstream_cert_s_dn_header, ngx.var.ssl_client_s_dn)
+    forward(config.upstream_cert_cn_header, cert_dn["CN"])
+    forward(config.upstream_cert_org_header, cert_dn["O"])
 end
 
 return MtlsAuth
