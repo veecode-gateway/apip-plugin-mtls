@@ -1,8 +1,8 @@
-local schema_def = require "kong.plugins.mtls-auth.schema"
+local schema_def = require "kong.plugins.apip-mtls-auth.schema"
 local v = require("spec.helpers").validate_plugin_config_schema
 
 
-describe("mtls-auth: (schema)", function()
+describe("apip-mtls-auth: (schema)", function()
 
   it("defaults the error response code to 401", function()
     local config = assert(v({}, schema_def))

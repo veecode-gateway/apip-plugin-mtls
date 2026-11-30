@@ -14,7 +14,7 @@ local function contains(tab, val)
     return false
 end
 
--- The value mtls-auth took from the client certificate for this header.
+-- The value apip-mtls-auth took from the client certificate for this header.
 -- Never read from the request: the client controls its headers.
 local function certificate_value(header_name)
     local headers = kong.ctx.shared.mtls_auth_headers

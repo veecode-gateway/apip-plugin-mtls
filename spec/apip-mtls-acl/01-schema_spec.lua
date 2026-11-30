@@ -1,8 +1,8 @@
-local schema_def = require "kong.plugins.mtls-acl.schema"
+local schema_def = require "kong.plugins.apip-mtls-acl.schema"
 local v = require("spec.helpers").validate_plugin_config_schema
 
 
-describe("mtls-acl: (schema)", function()
+describe("apip-mtls-acl: (schema)", function()
 
   it("accepts an allow list", function()
     local config = assert(v({ allow = { "client.example" }, certificate_header_name = "X-Client-CN" }, schema_def))
