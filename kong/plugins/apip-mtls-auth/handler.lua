@@ -41,7 +41,7 @@ end
 
 -- Sets the header to the value, or removes it when the certificate has no
 -- value for it, so a client cannot supply its own. The value is also kept in
--- kong.ctx.shared.mtls_auth_headers, where mtls-acl reads it.
+-- kong.ctx.shared.mtls_auth_headers, where apip-mtls-acl reads it.
 local function forward(header, value)
     if is_empty(header) then
         return

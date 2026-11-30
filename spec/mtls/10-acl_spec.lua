@@ -11,22 +11,22 @@ local NO_ORG = "no-org.example"   -- client-no-org.crt
 
 
 for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
-  describe("mtls-auth with mtls-acl: (access) [#" .. strategy .. "]", function()
+  describe("apip-mtls-auth with apip-mtls-acl: (access) [#" .. strategy .. "]", function()
 
     lazy_setup(function()
       local bp = helpers.get_db_utils(strategy == "off" and "postgres" or strategy, nil,
-                                      { "mtls-auth", "mtls-acl" })
+                                      { "apip-mtls-auth", "apip-mtls-acl" })
 
       local function route(host, acl_config)
         local r = bp.routes:insert({ hosts = { host } })
         bp.plugins:insert {
-          name = "mtls-auth",
+          name = "apip-mtls-auth",
           route = { id = r.id },
           config = { upstream_cert_cn_header = "X-Client-CN" },
         }
         acl_config.certificate_header_name = "x-client-cn"
         bp.plugins:insert {
-          name = "mtls-acl",
+          name = "apip-mtls-acl",
           route = { id = r.id },
           config = acl_config,
         }
@@ -38,19 +38,19 @@ for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
 
       local other_header = bp.routes:insert({ hosts = { "other-header.test" } })
       bp.plugins:insert {
-        name = "mtls-auth",
+        name = "apip-mtls-auth",
         route = { id = other_header.id },
         config = { upstream_cert_cn_header = "X-Other-CN" },
       }
       bp.plugins:insert {
-        name = "mtls-acl",
+        name = "apip-mtls-acl",
         route = { id = other_header.id },
         config = { allow = { CLIENT }, certificate_header_name = "X-Client-CN" },
       }
 
       local acl_only = bp.routes:insert({ hosts = { "acl-only.test" } })
       bp.plugins:insert {
-        name = "mtls-acl",
+        name = "apip-mtls-acl",
         route = { id = acl_only.id },
         config = { allow = { CLIENT }, certificate_header_name = "X-Client-CN" },
       }
@@ -58,7 +58,7 @@ for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
       assert(helpers.start_kong({
         database   = strategy,
         nginx_conf = "spec/fixtures/custom_nginx.template",
-        plugins = "bundled,mtls-auth,mtls-acl",
+        plugins = "bundled,apip-mtls-auth,apip-mtls-acl",
         declarative_config = strategy == "off" and helpers.make_yaml_file() or nil,
         nginx_proxy_ssl_client_certificate = mtls_client.CERTS .. "ca.crt",
         nginx_proxy_ssl_verify_client = "optional",
@@ -88,7 +88,7 @@ for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
         assert.equal(403, status)
       end)
 
-      it("leaves a request without a certificate to mtls-auth", function()
+      it("leaves a request without a certificate to apip-mtls-auth", function()
         local status = request("allow.test", nil, { ["X-Client-CN"] = CLIENT })
         assert.equal(401, status)
       end)
@@ -113,13 +113,13 @@ for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
     end)
 
 
-    describe("without a value from mtls-auth", function()
-      it("rejects when mtls-auth sets another header", function()
+    describe("without a value from apip-mtls-auth", function()
+      it("rejects when apip-mtls-auth sets another header", function()
         local status = request("other-header.test", "client", { ["X-Client-CN"] = CLIENT })
         assert.equal(403, status)
       end)
 
-      it("rejects when mtls-auth is not on the route", function()
+      it("rejects when apip-mtls-auth is not on the route", function()
         local status = request("acl-only.test", "client", { ["X-Client-CN"] = CLIENT })
         assert.equal(403, status)
       end)

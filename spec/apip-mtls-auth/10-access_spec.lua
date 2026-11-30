@@ -3,7 +3,7 @@ local cjson = require "cjson"
 local mtls_client = require "spec.fixtures.mtls_client"
 
 
-local PLUGIN_NAME = "mtls-auth"
+local PLUGIN_NAME = "apip-mtls-auth"
 local HOST = "mtls.test"
 local CERTS = mtls_client.CERTS
 

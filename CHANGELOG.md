@@ -2,6 +2,12 @@
 
 All changes to the VeeCode APIP fork of [callistaenterprise/kong-plugin-mtls-auth](https://github.com/callistaenterprise/kong-plugin-mtls-auth) and [callistaenterprise/kong-plugin-mtls-acl](https://github.com/callistaenterprise/kong-plugin-mtls-acl). Neither upstream has releases; this fork starts from upstream commits `7007140` (mtls-auth) and `c2ce6a1` (mtls-acl), both at version `1.0.0`. The rock's version follows mtls-auth.
 
+## 1.0.0.3
+
+### Changed
+
+- Kong plugin names are now `apip-mtls-auth` and `apip-mtls-acl` (were `mtls-auth` and `mtls-acl`), so they never clash with upstream or Kong Enterprise plugins. Enable them with `KONG_PLUGINS=bundled,apip-mtls-auth,apip-mtls-acl`. The old names are no longer installed.
+
 ## 1.0.0.2
 
 First release with `mtls-acl`, and the first as `apip-plugin-mtls`. For `mtls-acl`, lists every change on top of upstream.
