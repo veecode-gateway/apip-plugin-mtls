@@ -1,22 +1,11 @@
--- DEPRECATED, changing to recent PDK
--- local BasePlugin = require("kong.plugins.base_plugin")
--- local MtlsAcl = BasePlugin:extend()
--- MtlsAcl.VERSION = "1.0.0"
--- MtlsAcl.PRIORITY = 950
 local kong = kong
+
 local MtlsAcl = {
   VERSION  = "1.0.0",
-  PRIORITY = 1602,
+  PRIORITY = 950,
 }
 
-local clear_header = kong.service.request.clear_header
-
--- utils
-local function is_empty(s)
-    return s == nil or s == ''
-end
-
-local function contains (tab, val)
+local function contains(tab, val)
     for _, value in ipairs(tab) do
         if value == val then
             return true
@@ -25,44 +14,33 @@ local function contains (tab, val)
     return false
 end
 
-local function get_header_value(header_name)
-    local h = ngx.req.get_headers()
-    for k, v in pairs(h) do
-        if string.lower(k) == string.lower(header_name) then
-            return v
-        end
+-- The value mtls-auth took from the client certificate for this header.
+-- Never read from the request: the client controls its headers.
+local function certificate_value(header_name)
+    local headers = kong.ctx.shared.mtls_auth_headers
+    return headers and headers[string.lower(header_name)]
+end
+
+local function is_allowed(conf, value)
+    if not value then
+        return false
     end
-    return nil
+    if conf.allow then
+        return contains(conf.allow, value)
+    end
+    return not contains(conf.deny, value)
 end
 
-function MtlsAcl:new()
-    MtlsAcl.super.new(self, "mtls-acl")
-end
+function MtlsAcl:access(conf)
+    if not is_allowed(conf, certificate_value(conf.certificate_header_name)) then
+        return kong.response.exit(403, {
+            message = "You cannot consume this service"
+        })
+    end
 
-function MtlsAcl:access(plugin_conf)
-    local certificate = get_header_value(plugin_conf.certificate_header_name)
-    if not is_empty(certificate) then
-		if not is_empty(plugin_conf.allow) then
-		    if contains(plugin_conf.allow, certificate) then
-				if (plugin_conf.hide_certificate_header) then
-					clear_header(plugin_conf.certificate_header_name)
-				end
-		        return
-			end
-		end
-		if not is_empty(plugin_conf.deny) then
-		    if not contains(plugin_conf.deny, certificate) then
-				if (plugin_conf.hide_certificate_header) then
-					clear_header(plugin_conf.certificate_header_name)
-				end
-		        return
-			end
-		end
-	end
-    return kong.response.exit(403, {
-        message = "You cannot consume this service"
-    })
-
+    if conf.hide_certificate_header then
+        kong.service.request.clear_header(conf.certificate_header_name)
+    end
 end
 
 return MtlsAcl

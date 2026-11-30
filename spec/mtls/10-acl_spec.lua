@@ -24,7 +24,7 @@ for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
           route = { id = r.id },
           config = { upstream_cert_cn_header = "X-Client-CN" },
         }
-        acl_config.certificate_header_name = "X-Client-CN"
+        acl_config.certificate_header_name = "x-client-cn"
         bp.plugins:insert {
           name = "mtls-acl",
           route = { id = r.id },
@@ -35,6 +35,25 @@ for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
       route("allow.test", { allow = { CLIENT } })
       route("deny.test", { deny = { CLIENT } })
       route("hide.test", { allow = { CLIENT }, hide_certificate_header = true })
+
+      local other_header = bp.routes:insert({ hosts = { "other-header.test" } })
+      bp.plugins:insert {
+        name = "mtls-auth",
+        route = { id = other_header.id },
+        config = { upstream_cert_cn_header = "X-Other-CN" },
+      }
+      bp.plugins:insert {
+        name = "mtls-acl",
+        route = { id = other_header.id },
+        config = { allow = { CLIENT }, certificate_header_name = "X-Client-CN" },
+      }
+
+      local acl_only = bp.routes:insert({ hosts = { "acl-only.test" } })
+      bp.plugins:insert {
+        name = "mtls-acl",
+        route = { id = acl_only.id },
+        config = { allow = { CLIENT }, certificate_header_name = "X-Client-CN" },
+      }
 
       assert(helpers.start_kong({
         database   = strategy,
@@ -89,6 +108,19 @@ for _, strategy in helpers.all_strategies() do if strategy ~= "cassandra" then
 
       it("rejects a listed certificate when the client sends another CN header", function()
         local status = request("deny.test", "client", { ["X-Client-CN"] = NO_ORG })
+        assert.equal(403, status)
+      end)
+    end)
+
+
+    describe("without a value from mtls-auth", function()
+      it("rejects when mtls-auth sets another header", function()
+        local status = request("other-header.test", "client", { ["X-Client-CN"] = CLIENT })
+        assert.equal(403, status)
+      end)
+
+      it("rejects when mtls-auth is not on the route", function()
+        local status = request("acl-only.test", "client", { ["X-Client-CN"] = CLIENT })
         assert.equal(403, status)
       end)
     end)

@@ -40,7 +40,8 @@ local function parse_dn (dn)
 end
 
 -- Sets the header to the value, or removes it when the certificate has no
--- value for it, so a client cannot supply its own.
+-- value for it, so a client cannot supply its own. The value is also kept in
+-- kong.ctx.shared.mtls_auth_headers, where mtls-acl reads it.
 local function forward(header, value)
     if is_empty(header) then
         return
@@ -49,6 +50,7 @@ local function forward(header, value)
         kong.service.request.clear_header(header)
     else
         kong.service.request.set_header(header, value)
+        kong.ctx.shared.mtls_auth_headers[string.lower(header)] = value
     end
 end
 
@@ -60,6 +62,7 @@ function MtlsAuth:access(config)
     end
 
     local cert_dn = parse_dn(ngx.var.ssl_client_s_dn)
+    kong.ctx.shared.mtls_auth_headers = {}
 
     forward(config.upstream_cert_header, ngx.var.ssl_client_escaped_cert)
     forward(config.upstream_cert_fingerprint_header, ngx.var.ssl_client_fingerprint)
