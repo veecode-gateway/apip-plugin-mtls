@@ -1,5 +1,5 @@
-apip-plugin-mtls-auth
-Copyright 2023 Björn Beskow, Callista Enterprise AB (original kong-plugin-mtls-auth)
+apip-plugin-mtls
+Copyright 2023 Björn Beskow, Callista Enterprise AB (original kong-plugin-mtls-auth and kong-plugin-mtls-acl)
 Copyright 2024-2026 VeeCode (Kong 3.x port and APIP changes)
 
 Licensed under the Apache License, Version 2.0; see LICENSE.
