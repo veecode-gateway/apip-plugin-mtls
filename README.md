@@ -1,23 +1,24 @@
-# apip-plugin-mtls-auth
+# apip-plugin-mtls
 
-Kong Gateway plugin `mtls-auth`: authenticates clients by their TLS client certificate and forwards certificate details to the upstream as headers. Kong OSS has no equivalent; the [mTLS plugin](https://docs.konghq.com/hub/kong-inc/mtls-auth/) is Enterprise-only.
+Two Kong Gateway plugins for mTLS clients, in one rock:
 
-This is the [VeeCode APIP](https://github.com/veecode-gateway) fork of [callistaenterprise/kong-plugin-mtls-auth](https://github.com/callistaenterprise/kong-plugin-mtls-auth), ported to the Kong 3.x plugin API. The Kong plugin name stays `mtls-auth`; the rock is `apip-plugin-mtls-auth`. Changes from upstream are in [CHANGELOG.md](CHANGELOG.md).
+- `mtls-auth` authenticates clients by their TLS client certificate and forwards certificate details to the upstream as headers. Kong OSS has no equivalent; the [mTLS plugin](https://docs.konghq.com/hub/kong-inc/mtls-auth/) is Enterprise-only.
+- `mtls-acl` allows or denies requests by one of those certificate details, typically the CN. It only works on a route or service that also has `mtls-auth`.
 
-Certificate details can be used by the upstream service, or by other plugins such as [mtls-acl](https://github.com/callistaenterprise/kong-plugin-mtls-acl) to further limit access.
+This is the [VeeCode APIP](https://github.com/veecode-gateway) fork of [callistaenterprise/kong-plugin-mtls-auth](https://github.com/callistaenterprise/kong-plugin-mtls-auth) and [callistaenterprise/kong-plugin-mtls-acl](https://github.com/callistaenterprise/kong-plugin-mtls-acl), ported to the Kong 3.x plugin API. The Kong plugin names stay `mtls-auth` and `mtls-acl`; the rock is `apip-plugin-mtls`. Changes from upstream are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation
 
-The plugin ships in VeeCode APIP images through the `apip-plugins` bundle. To install it on another Kong 3.x:
+The plugins ship in VeeCode APIP images through the `apip-plugins` bundle. To install them on another Kong 3.x:
 
 ```bash
-luarocks install apip-plugin-mtls-auth
-export KONG_PLUGINS=bundled,mtls-auth
+luarocks install apip-plugin-mtls
+export KONG_PLUGINS=bundled,mtls-auth,mtls-acl
 ```
 
 ## Kong settings
 
-The plugin does not verify certificates itself: nginx does, and the plugin reads the result. Give nginx the CA that signs your client certificates, in `kong.conf` or as environment variables:
+`mtls-auth` does not verify certificates itself: nginx does, and the plugin reads the result. Give nginx the CA that signs your client certificates, in `kong.conf` or as environment variables:
 
 ```pre
 nginx_proxy_ssl_client_certificate = /path/to/client-ca.crt
@@ -33,7 +34,7 @@ nginx_proxy_ssl_verify_client = optional
 
 Without these settings, every request to a route with `mtls-auth` gets `error_response_code`. For certificates signed by an intermediate CA, put the whole chain in the CA file and raise `nginx_proxy_ssl_verify_depth` (default 1).
 
-## Configuration
+## mtls-auth
 
 To enable the plugin on one service:
 
@@ -54,7 +55,7 @@ plugins:
 
 Every configured header is set from the certificate, replacing any value the client sent. When the certificate has no value for a header (for example no `O` in its subject), the header is removed, so the upstream never sees a client-supplied value.
 
-### Parameters
+### mtls-auth parameters
 
 | Parameter                          | Default | Required | Description                                                                                                                |
 |------------------------------------|---------|----------|----------------------------------------------------------------------------------------------------------------------------|
@@ -66,6 +67,39 @@ Every configured header is set from the certificate, replacing any value the cli
 | `upstream_cert_s_dn_header`        |         | false    | HTTP header name in which the client certificate subject DN will be made available to the upstream service                 |
 | `upstream_cert_cn_header`          |         | false    | HTTP header name in which the client certificate Common Name will be made available to the upstream service                |
 | `upstream_cert_org_header`         |         | false    | HTTP header name in which the client certificate Organization will be made available to the upstream service               |
+
+## mtls-acl
+
+`mtls-acl` decides on a value `mtls-auth` read from the client certificate. Name the header `mtls-auth` puts that value in; here, the CN:
+
+```yaml
+plugins:
+- name: mtls-auth
+  config:
+    upstream_cert_cn_header: X-Client-CN
+- name: mtls-acl
+  config:
+    certificate_header_name: X-Client-CN
+    allow:
+    - client1.example
+    - client2.example
+```
+
+The plugin never reads the header from the request, so a value the client sends has no effect. It takes the value `mtls-auth` set for that header and answers 403 when:
+
+- the value is not in `allow`, or is in `deny`;
+- `mtls-auth` did not set that header on the request: it is not enabled on the route or service, none of its `upstream_cert_*_header` settings has that name, or the certificate has no value for it.
+
+Use either `allow` or `deny`, not both. With `allow`, only the listed values pass. With `deny`, every certificate passes except the listed ones.
+
+### mtls-acl parameters
+
+| Parameter | Default | Required | Description |
+| --- | --- | --- | --- |
+| `certificate_header_name` | none | true | The header `mtls-auth` sets with the certificate detail to check, as named in its `upstream_cert_*_header` settings |
+| `hide_certificate_header` | false | false | Removes `certificate_header_name` from the request to the upstream service |
+| `allow` | none | one of | Values allowed to pass; every other value is rejected |
+| `deny` | none | one of | Values rejected; every other value passes |
 
 ## Development
 
@@ -82,6 +116,7 @@ The certificates in `spec/fixtures/certs/` are test-only, valid until 2126.
 ## License
 
 Copyright 2023 Björn Beskow, Callista Enterprise AB
+Copyright 2024-2026 VeeCode
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
