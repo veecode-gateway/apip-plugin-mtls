@@ -113,6 +113,8 @@ Specs run with [Pongo](https://github.com/Kong/kong-pongo) against `veecode/kong
 
 The certificates in `spec/fixtures/certs/` are test-only, valid until 2126.
 
+`spec/mtls/05-readme_spec.lua` fails when a configuration field is missing from its plugin's section of this README ([PDR-0008](https://github.com/veecode-gateway/apip-plugins/blob/main/docs/pdr/0008-plugin-documentation.md)): update the README in the same change as `schema.lua`.
+
 ## License
 
 Copyright 2023 Björn Beskow, Callista Enterprise AB
